@@ -1,0 +1,29 @@
+{
+  "properties": [
+    {
+      "name": "app.mail.from",
+      "type": "java.lang.String",
+      "description": "Default sender address used by comms-service emails."
+    },
+    {
+      "name": "chat.websocket.path",
+      "type": "java.lang.String",
+      "description": "WebSocket endpoint path for support chat."
+    },
+    {
+      "name": "gemini.api.base-url",
+      "type": "java.lang.String",
+      "description": "Base URL for Gemini API requests."
+    },
+    {
+      "name": "gemini.api.model",
+      "type": "java.lang.String",
+      "description": "Gemini model identifier used for support responses."
+    },
+    {
+      "name": "gemini.api.key",
+      "type": "java.lang.String",
+      "description": "API key used to authenticate against Gemini API."
+    }
+  ]
+}

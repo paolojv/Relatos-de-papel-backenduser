@@ -1,0 +1,312 @@
+name: relatosdepapel-local
+
+networks:
+  relatos-net:
+    driver: bridge
+
+volumes:
+  catalogue-postgres-data:
+  orders-postgres-data:
+  users-postgres-data:
+  redis-data:
+  rabbitmq-data:
+  es-data:
+
+services:
+  catalogue-db:
+    image: postgres:16-alpine
+    container_name: relatos-catalogue-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cataloguedb
+      POSTGRES_USER: catalogue
+      POSTGRES_PASSWORD: catalogue123
+      TZ: UTC
+    ports:
+      - "5433:5432"
+    volumes:
+      - catalogue-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalogue -d cataloguedb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - relatos-net
+
+  orders-db:
+    image: postgres:16-alpine
+    container_name: relatos-orders-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ordersdb
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders123
+      TZ: UTC
+    ports:
+      - "5434:5432"
+    volumes:
+      - orders-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d ordersdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - relatos-net
+
+  users-db:
+    image: postgres:16-alpine
+    container_name: relatos-users-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: usersdb
+      POSTGRES_USER: users
+      POSTGRES_PASSWORD: users123
+      TZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - users-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U users -d usersdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - relatos-net
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: relatos-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - relatos-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: relatos-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks:
+      - relatos-net
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.2
+    container_name: relatos-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=50s || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - relatos-net
+
+  eureka-server:
+    build:
+      context: ./eurekaserver
+    image: relatos/eurekaserver:local
+    container_name: relatos-eureka
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: eurekaserver
+      SERVER_PORT: "8761"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "false"
+      EUREKA_CLIENT_FETCH_REGISTRY: "false"
+    ports:
+      - "8761:8761"
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8761/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    networks:
+      - relatos-net
+
+  catalogue-service:
+    build:
+      context: ./catalogue-service
+    image: relatos/catalogue-service:local
+    container_name: relatos-catalogue
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: catalogue-service
+      SERVER_PORT: "8081"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      SPRING_DATASOURCE_URL: jdbc:postgresql://catalogue-db:5432/cataloguedb
+      SPRING_DATASOURCE_USERNAME: catalogue
+      SPRING_DATASOURCE_PASSWORD: catalogue123
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+    ports:
+      - "8081:8081"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      catalogue-db:
+        condition: service_healthy
+    networks:
+      - relatos-net
+
+  order-service:
+    build:
+      context: ./order-service
+    image: relatos/order-service:local
+    container_name: relatos-order
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: order-service
+      SERVER_PORT: "8082"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://orders-db:5432/ordersdb
+      SPRING_DATASOURCE_USERNAME: orders
+      SPRING_DATASOURCE_PASSWORD: orders123
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+    ports:
+      - "8082:8082"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      orders-db:
+        condition: service_healthy
+    networks:
+      - relatos-net
+
+  users-service:
+    build:
+      context: ./users-service
+    image: relatos/users-service:local
+    container_name: relatos-users
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: users-service
+      SERVER_PORT: "8083"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://users-db:5432/usersdb
+      SPRING_DATASOURCE_USERNAME: users
+      SPRING_DATASOURCE_PASSWORD: users123
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SECURITY_JWT_SECRET: RelatosDePapelUsersServiceSecretKeyHS256_2026
+    ports:
+      - "8083:8083"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      users-db:
+        condition: service_healthy
+    networks:
+      - relatos-net
+
+  comms-service:
+    build:
+      context: ./comms-service
+    image: relatos/comms-service:local
+    container_name: relatos-comms
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: comms-service
+      SERVER_PORT: "8091"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS_ENABLE:-false}
+      SMTP_STARTTLS_REQUIRED: ${SMTP_STARTTLS_REQUIRED:-false}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@relatosdepapel.local}
+    ports:
+      - "8091:8091"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - relatos-net
+
+  gatewaycloud:
+    build:
+      context: ./gatewaycloud
+    image: relatos/gatewaycloud:local
+    container_name: relatos-gateway
+    restart: unless-stopped
+    environment:
+      SPRING_APPLICATION_NAME: gatewaycloud
+      SERVER_PORT: "8080"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      catalogue-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      users-service:
+        condition: service_started
+    networks:
+      - relatos-net
+

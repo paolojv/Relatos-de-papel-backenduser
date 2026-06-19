@@ -1,0 +1,26 @@
+eureka:
+  client:
+    enabled: false
+
+spring:
+  cache:
+    type: caffeine
+  datasource:
+    url: jdbc:h2:mem:usersdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    open-in-view: false
+  cloud:
+    discovery:
+      enabled: false
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+security:
+  jwt:
+    secret: RelatosDePapelUsersServiceSecretKeyHS256_2026

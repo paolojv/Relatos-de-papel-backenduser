@@ -1,0 +1,68 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 1,
+    "analysis": {
+      "normalizer": {
+        "lowercase_normalizer": {
+          "type": "custom",
+          "filter": ["lowercase", "asciifolding"]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": false,
+    "properties": {
+      "id": {
+        "type": "keyword"
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "spanish",
+        "search_analyzer": "spanish",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256,
+            "normalizer": "lowercase_normalizer"
+          }
+        }
+      },
+      "author": {
+        "type": "text",
+        "analyzer": "spanish",
+        "search_analyzer": "spanish",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256,
+            "normalizer": "lowercase_normalizer"
+          }
+        }
+      },
+      "description": {
+        "type": "text",
+        "analyzer": "spanish",
+        "search_analyzer": "spanish"
+      },
+      "category": {
+        "type": "keyword",
+        "normalizer": "lowercase_normalizer"
+      },
+      "isbn": {
+        "type": "keyword"
+      },
+      "publicationDate": {
+        "type": "date",
+        "format": "strict_date||strict_date_optional_time||epoch_millis"
+      },
+      "rating": {
+        "type": "integer"
+      },
+      "visible": {
+        "type": "boolean"
+      }
+    }
+  }
+}

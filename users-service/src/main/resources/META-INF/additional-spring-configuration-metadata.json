@@ -1,0 +1,9 @@
+{
+  "properties": [
+    {
+      "name": "security.jwt.secret",
+      "type": "java.lang.String",
+      "description": "Secret key used to sign JWTs for opaque token mapping."
+    }
+  ]
+}

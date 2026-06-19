@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: comms-service
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: false
+
+server:
+  port: 8091
+
+app:
+  mail:
+    from: ${SMTP_FROM:paolojv@gmail.com}
+
+logging:
+  level:
+    "[com.relatosdepapel]": DEBUG
+
+chat:
+  websocket:
+    path: /ws/support
+
+gemini:
+  api:
+    base-url: https://generativelanguage.googleapis.com
+    model: gemini-2.5-flash
+    key: ${GEMINI_API_KEY:}

@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: users-service
+  cache:
+    type: caffeine
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/relatosdp}
+    username: ${SPRING_DATASOURCE_USERNAME:relatos}
+    password: ${SPRING_DATASOURCE_PASSWORD:relatos123}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+server:
+  port: 8083
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+security:
+  jwt:
+    secret: RelatosDePapelUsersServiceSecretKeyHS256_2026
+
+logging:
+  level:
+    "[com.relatosdepapel]": DEBUG

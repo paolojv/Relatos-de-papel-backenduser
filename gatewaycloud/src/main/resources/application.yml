@@ -1,0 +1,114 @@
+spring:
+  application:
+    name: gatewaycloud
+
+  cloud:
+    gateway:
+      # Habilitar discovery automático de rutas vía Eureka
+      discovery:
+        locator:
+          enabled: false  # Lo dejamos deshabilitado porque definimos rutas explícitamente
+          lower-case-service-id: true
+
+      # Rutas configuradas explícitamente
+      routes:
+        # ========================================
+        # RUTA 1: catalogue-service - Rutas básicas
+        # ========================================
+        - id: catalogue-service-list
+          uri: http://catalogue-service:8081
+          predicates:
+            - Path=/api/books
+          filters:
+            - AddResponseHeader=X-Gateway-Service, catalogue-service
+
+        - id: catalogue-service-detail
+          uri: http://catalogue-service:8081
+          predicates:
+            - Path=/api/books/**
+          filters:
+            - AddResponseHeader=X-Gateway-Service, catalogue-service
+
+        # ========================================
+        # RUTA 1B: auth-service - Autenticación
+        # ========================================
+        - id: auth-service
+          uri: http://users-service:8083
+          predicates:
+            - Path=/auth/**
+          filters:
+            - AddResponseHeader=X-Gateway-Service, users-service
+
+        # ========================================
+        # RUTA 2: order-service - Órdenes
+        # ========================================
+        - id: order-service
+          uri: http://order-service:8082
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - StripPrefix=0
+            - name: PhantomTokenValidationFilter
+              args:
+                validationUri: http://users-service:8083/auth/validate
+                publicPaths:
+                  - /auth/**
+                  - /api/public/**
+                accessTokenHeader: accessToken
+            - AddResponseHeader=X-Gateway-Service, order-service
+
+        # ========================================
+        # RUTA 3: Búsqueda avanzada (POST → GET traducción)
+        # ========================================
+        - id: books-search-translation
+          uri: http://catalogue-service:8081
+          predicates:
+            - Path=/api/search
+            - Method=POST
+          filters:
+            - SetPath=/api/books/search/combined
+            - AddRequestHeader=X-Request-Translation, POST-to-GET-search
+            - AddResponseHeader=X-Gateway-Route, search-translation
+
+        # ========================================
+        # RUTA 4: Verificar disponibilidad
+        # ========================================
+        - id: book-availability
+          uri: http://order-service:8082
+          predicates:
+            - Path=/api/availability/**
+          filters:
+            - RewritePath=/api/availability/(?<id>.*), /api/orders/check/book/$\{id}
+            - AddResponseHeader=X-Gateway-Route, availability-check
+
+        # ========================================
+        # RUTA 5: API Pública (sin /api)
+        # ========================================
+        - id: public-books
+          uri: http://catalogue-service:8081
+          predicates:
+            - Path=/books/**
+          filters:
+            - PrefixPath=/api
+            - AddRequestHeader=X-Public-Access, true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+
+server:
+  port: 8080
+  netty:
+    connection-timeout: 2000
+
+# Logging
+logging:
+  level:
+    root: INFO
+    "[com.relatosdepapel]": DEBUG
+    "[org.springframework.cloud.gateway]": DEBUG
+    "[org.springframework.web.reactive.function.client.ExchangeFunctions]": TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+

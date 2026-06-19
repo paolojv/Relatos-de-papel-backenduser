@@ -1,0 +1,20 @@
+{
+  "folders": [
+    {
+      "path": "eurekaserver"
+    },
+    {
+      "path": "gatewaycloud"
+    },
+    {
+      "path": "catalogue-service"
+    },
+    {
+      "path": "order-service"
+    },
+    {
+      "path": "users-service"
+    }
+  ],
+  "settings": {}
+}
